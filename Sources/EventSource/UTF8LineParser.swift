@@ -12,6 +12,8 @@ struct DataIterator: IteratorProtocol {
 actor UTF8LineParser {
     private let lf = Unicode.Scalar(0x0A)
     private let cr = Unicode.Scalar(0x0D)
+    private let byteOrderMark = Unicode.Scalar(0xFEFF)
+    private var isAtStartOfStream = true
     private let replacement = String(Unicode.UTF8.decode(Unicode.UTF8.encodedReplacementCharacter))
 
     var utf8Parser = Unicode.UTF8.ForwardParser()
@@ -29,6 +31,11 @@ actor UTF8LineParser {
             switch utf8Parser.parseScalar(from: &dataIter) {
             case .valid(let scalarResult):
                 let scalar = Unicode.UTF8.decode(scalarResult)
+
+                if isAtStartOfStream {
+                    isAtStartOfStream = false
+                    if scalar == byteOrderMark { continue }
+                }
 
                 if seenCr && scalar == lf {
                     seenCr = false
@@ -53,6 +60,7 @@ actor UTF8LineParser {
                     break Decode
                 } else {
                     // Invalid character, replace with replacement character
+                    isAtStartOfStream = false
                     currentString.append(replacement)
                 }
             }
@@ -63,6 +71,7 @@ actor UTF8LineParser {
     }
 
     func closeAndReset() {
+        isAtStartOfStream = true
         seenCr = false
         currentString = ""
         remainder = Data()
