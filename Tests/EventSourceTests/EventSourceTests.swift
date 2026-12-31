@@ -132,6 +132,29 @@ struct EventSourceTests {
     }
 
     @Test
+    func customSessionHeadersSurviveEventSourceDefaults() async {
+        let provided = URLSessionConfiguration.ephemeral
+        provided.httpAdditionalHeaders = [
+            "X-Client": "fixture",
+            "accept": "application/json",
+            "cache-control": "max-age=3600"
+        ]
+
+        var config = EventSource.Config(handler: MockHandler(), url: URL(string: "http://192.0.2.1")!)
+        config.urlSessionConfiguration = provided
+        let eventSource = EventSource(config: config, sessionType: MockDataTaskSession.self)
+        let session = await eventSource.createSession(as: MockDataTaskSession.self)
+        let headers = session.configuration.httpAdditionalHeaders
+        #expect(headers?["X-Client"] as? String == "fixture")
+        #expect(headers?["Accept"] as? String == "text/event-stream")
+        #expect(headers?["Cache-Control"] as? String == "no-cache")
+        #expect(headers?["accept"] == nil)
+        #expect(headers?["cache-control"] == nil)
+        #expect(provided.httpAdditionalHeaders?["accept"] as? String == "application/json")
+        #expect(provided.httpAdditionalHeaders?["cache-control"] as? String == "max-age=3600")
+    }
+
+    @Test
     func lastEventIdFromConfig() async {
         let mockHandler = MockHandler()
         var config = EventSource.Config(handler: mockHandler, url: URL(string: "abc")!)

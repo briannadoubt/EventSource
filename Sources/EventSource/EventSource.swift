@@ -223,7 +223,15 @@ public actor EventSource: NSObject {
         public var urlSessionConfiguration: URLSessionConfiguration {
             get {
                 let sessionConfig = _urlSessionConfiguration.copy() as? URLSessionConfiguration
-                sessionConfig?.httpAdditionalHeaders = ["Accept": "text/event-stream", "Cache-Control": "no-cache"]
+                // Preserve caller headers while overriding SSE defaults case-insensitively.
+                var headers = (sessionConfig?.httpAdditionalHeaders ?? [:]).filter { key, _ in
+                    guard let name = key as? String else { return true }
+                    return name.caseInsensitiveCompare("Accept") != .orderedSame
+                        && name.caseInsensitiveCompare("Cache-Control") != .orderedSame
+                }
+                headers["Accept"] = "text/event-stream"
+                headers["Cache-Control"] = "no-cache"
+                sessionConfig?.httpAdditionalHeaders = headers
                 sessionConfig?.timeoutIntervalForRequest = idleTimeout
 
                 #if !os(Linux) && !os(Windows)
